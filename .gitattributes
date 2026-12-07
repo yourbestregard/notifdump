@@ -1,0 +1,5 @@
+# Skrip shell WAJIB berakhiran baris LF; CRLF (Windows) membuat modul gagal jalan di Android.
+# Shell scripts MUST use LF line endings; CRLF (Windows) breaks the module on Android.
+* text=auto eol=lf
+*.png binary
+*.zip binary

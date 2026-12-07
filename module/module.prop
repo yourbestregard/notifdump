@@ -1,0 +1,7 @@
+id=notifdump
+name=Notification History Dump
+version=v1.4
+versionCode=5
+author=yourbestregard
+description=Records full notification history (time, app, title, full text, channel, removal reason). Open the WebUI to browse, search, sort and export. Terminal: su -c notifhist
+updateJson=https://raw.githubusercontent.com/yourbestregard/notifdump/main/update.json

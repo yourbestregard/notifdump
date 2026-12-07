@@ -1,0 +1,792 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Notification History</title>
+<style>
+:root{
+  --bg:#f4f5f7;--card:#ffffff;--fg:#16181d;--mute:#6b7280;--line:#e3e5ea;
+  --accent:#2563eb;--accent-soft:#e8efff;--ok:#16a34a;--bad:#dc2626;--warn:#b45309;--chip:#eef0f3;
+  --radius:14px;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0f1115;--card:#181b21;--fg:#e8eaee;--mute:#9aa1ad;--line:#2a2e36;
+  --accent:#6ea0ff;--accent-soft:#1d2840;--ok:#4ade80;--bad:#f87171;--warn:#fbbf24;--chip:#232731;
+}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{padding:env(safe-area-inset-top) 0 calc(72px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:14px 16px 8px;border-bottom:1px solid var(--line)}
+h1{font-size:19px;margin:0;display:flex;align-items:center;gap:10px}
+.pill{font-size:12px;font-weight:600;padding:3px 10px;border-radius:99px;background:var(--chip);color:var(--mute)}
+.pill.on{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
+.pill.warn{background:color-mix(in srgb,var(--warn) 20%,transparent);color:var(--warn)}
+.pill.off{background:color-mix(in srgb,var(--bad) 18%,transparent);color:var(--bad)}
+.sub{color:var(--mute);font-size:12.5px;margin-top:2px}
+main{padding:12px 16px;max-width:860px;margin:0 auto}
+input,select,button,textarea{font:inherit;color:inherit}
+input[type=search],input[type=date],input[type=text],input[type=number],select{
+  width:100%;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 11px;outline:none}
+input:focus,select:focus{border-color:var(--accent)}
+.row{display:grid;gap:8px;margin-bottom:8px}
+.g2{grid-template-columns:1fr 1fr}
+.row>*{min-width:0}
+input[type=date]{min-width:0;-webkit-appearance:none;appearance:none;min-height:42px}
+label.lb{font-size:12px;color:var(--mute);display:block;margin:0 0 3px 2px}
+button{background:var(--chip);border:1px solid var(--line);border-radius:10px;padding:9px 12px;cursor:pointer}
+button.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+button.danger{color:var(--bad)}
+button:disabled{opacity:.5}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:4px 0 10px}
+.chk{display:flex;align-items:center;gap:6px;font-size:13.5px;color:var(--mute);background:var(--card);border:1px solid var(--line);border-radius:99px;padding:6px 11px}
+.chk input{margin:0;accent-color:var(--accent)}
+.count{font-size:13px;color:var(--mute);margin:2px 2px 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:11px 13px;margin-bottom:9px;cursor:pointer}
+.card.rm{opacity:.75;border-style:dashed}
+.top{display:flex;gap:8px;align-items:baseline;justify-content:space-between}
+.app{font-size:12px;font-weight:600;color:var(--accent);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.time{font-size:12px;color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums}
+.title{font-weight:650;margin-top:3px;word-break:break-word}
+.text{color:var(--fg);opacity:.88;margin-top:2px;white-space:pre-wrap;word-break:break-word;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.card.open .text{-webkit-line-clamp:unset;display:block}
+.tags{display:flex;gap:5px;flex-wrap:wrap;margin-top:7px}
+.tag{font-size:11.5px;padding:2px 8px;border-radius:99px;background:var(--chip);color:var(--mute)}
+.tag.r{color:var(--bad)} .tag.g{color:var(--warn)}
+.detail{display:none;margin-top:10px;border-top:1px solid var(--line);padding-top:9px;font-size:13.5px}
+.card.open .detail{display:block}
+.kv{display:grid;grid-template-columns:110px 1fr;gap:3px 10px}
+.kv div:nth-child(odd){color:var(--mute)}
+.kv div{word-break:break-word;white-space:pre-wrap}
+.acts{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.acts button{padding:6px 10px;font-size:13px}
+.grp{margin:14px 0 6px;font-weight:700;display:flex;justify-content:space-between;align-items:center;cursor:pointer}
+.grp span{font-weight:500;color:var(--mute);font-size:13px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:6}
+nav button{flex:1;border:0;border-radius:0;background:none;padding:13px 0;color:var(--mute);font-weight:600}
+nav button.act{color:var(--accent)}
+.sec{display:none}.sec.act{display:block}
+.stat{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.stat .n{width:118px;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar{flex:1;height:10px;background:var(--chip);border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:99px}
+.stat b{width:46px;text-align:right;font-size:13px;font-variant-numeric:tabular-nums}
+.box{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:13px;margin-bottom:12px}
+.box h3{margin:0 0 10px;font-size:15px}
+.set{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+.set:last-child{border-bottom:0}
+.set small{display:block;color:var(--mute);font-size:12px}
+.set input[type=number]{width:100px}
+.empty{text-align:center;color:var(--mute);padding:40px 10px}
+.alert{display:none;margin:10px 0 0;padding:9px 12px;border-radius:10px;font-size:13.5px;background:color-mix(in srgb,var(--bad) 14%,transparent);color:var(--bad)}
+.alert.show{display:block}
+.alert.w{background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn)}
+.health{display:grid;grid-template-columns:110px 1fr;gap:5px 10px;font-size:13.5px;margin-bottom:10px}
+.health div:nth-child(odd){color:var(--mute)}
+.ok{color:var(--ok)} .bad{color:var(--bad)} .wn{color:var(--warn)}
+.toast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:9px 14px;border-radius:10px;font-size:13.5px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9;max-width:90%}
+.toast.show{opacity:1}
+.more{width:100%;margin:6px 0 20px}
+mark{background:color-mix(in srgb,var(--warn) 35%,transparent);color:inherit;border-radius:3px}
+</style>
+</head>
+<body>
+<header>
+  <h1><span data-i18n="title">Riwayat Notifikasi</span> <span id="st" class="pill">…</span></h1>
+  <div class="sub" id="info" data-i18n="loading">Memuat…</div>
+  <div class="alert" id="alert"></div>
+</header>
+
+<main>
+<!-- ================= RIWAYAT / HISTORY ================= -->
+<section id="s-list" class="sec act">
+  <div class="row"><input type="search" id="q" data-i18n-ph="search_ph"></div>
+  <div class="row g2">
+    <div><label class="lb" data-i18n="lbl_app"></label><select id="fApp"><option value="" data-i18n="all_apps"></option></select></div>
+    <div><label class="lb" data-i18n="lbl_type"></label>
+      <select id="fType">
+        <option value="posted" data-i18n="type_posted"></option>
+        <option value="all" data-i18n="type_all"></option>
+        <option value="removed" data-i18n="type_removed"></option>
+      </select></div>
+  </div>
+  <div class="row g2">
+    <div><label class="lb" data-i18n="lbl_from"></label><input type="date" id="dFrom"></div>
+    <div><label class="lb" data-i18n="lbl_to"></label><input type="date" id="dTo"></div>
+  </div>
+  <div class="row g2">
+    <div><label class="lb" data-i18n="lbl_sort"></label>
+      <select id="sort">
+        <option value="new" data-i18n="sort_new"></option>
+        <option value="old" data-i18n="sort_old"></option>
+        <option value="app" data-i18n="sort_app"></option>
+        <option value="title" data-i18n="sort_title"></option>
+        <option value="len" data-i18n="sort_len"></option>
+        <option value="busy" data-i18n="sort_busy"></option>
+      </select></div>
+    <div style="align-self:end"><button id="reset" style="width:100%" data-i18n="reset"></button></div>
+  </div>
+  <div class="toolbar">
+    <label class="chk"><input type="checkbox" id="grp"> <span data-i18n="grp"></span></label>
+    <label class="chk"><input type="checkbox" id="noSum"> <span data-i18n="nosum"></span></label>
+  </div>
+  <div class="count" id="count"></div>
+  <div id="list"></div>
+  <button class="more" id="more" hidden></button>
+</section>
+
+<!-- ================= STATISTIK / STATS ================= -->
+<section id="s-stat" class="sec">
+  <div class="box"><h3><span data-i18n="st_apps"></span> <span class="sub" id="statNote"></span></h3><div id="statApps"></div></div>
+  <div class="box"><h3 data-i18n="st_hours"></h3><div id="statHours"></div></div>
+  <div class="box"><h3 data-i18n="st_reasons"></h3><div id="statReasons"></div></div>
+</section>
+
+<!-- ================= PENGATURAN / SETTINGS ================= -->
+<section id="s-set" class="sec">
+  <div class="box">
+    <h3>Daemon</h3>
+    <div class="health" id="health"></div>
+    <div class="toolbar">
+      <button class="pri" id="bStart" data-i18n="b_start"></button>
+      <button id="bRestart" data-i18n="b_restart"></button>
+      <button class="danger" id="bStop" data-i18n="b_stop"></button>
+    </div>
+  </div>
+  <div class="box">
+    <h3>Bahasa / Language</h3>
+    <div class="set"><div><span data-i18n="set_lang"></span><small data-i18n="set_lang_s"></small></div>
+      <select id="uiLang" style="width:170px">
+        <option value="auto" id="optAuto"></option>
+        <option value="id">Bahasa Indonesia</option>
+        <option value="en">English</option>
+      </select></div>
+  </div>
+  <div class="box">
+    <h3 data-i18n="set_data"></h3>
+    <div class="set"><div><span data-i18n="set_limit"></span><small data-i18n="set_limit_s"></small></div>
+      <select id="limit" style="width:130px">
+        <option value="100">100</option><option value="500" selected>500</option>
+        <option value="2000">2.000</option><option value="5000">5.000</option>
+        <option value="0" data-i18n="all"></option>
+      </select></div>
+    <div class="toolbar" style="margin-top:10px"><button class="pri" id="bReload" data-i18n="b_reload"></button></div>
+  </div>
+  <div class="box">
+    <h3 data-i18n="set_rec"></h3>
+    <div class="set"><div><span data-i18n="set_skip"></span><small data-i18n="set_skip_s"></small></div><input type="checkbox" id="cSKIP_ONGOING"></div>
+    <div class="set"><div><span data-i18n="set_cancel"></span><small data-i18n="set_cancel_s"></small></div><input type="checkbox" id="cLOG_CANCEL"></div>
+    <div class="set"><div data-i18n="set_delay"></div><input type="number" min="0" max="10" id="cDELAY"></div>
+    <div class="set"><div><span data-i18n="set_maxkb"></span><small data-i18n="set_maxkb_s"></small></div><input type="number" min="512" id="cMAX_KB"></div>
+    <div class="set" style="display:block"><div><span data-i18n="set_excl"></span><small data-i18n="set_excl_s"></small></div>
+      <input type="text" id="cEXCLUDE" style="margin-top:6px" data-i18n-ph="excl_ph"></div>
+    <div class="toolbar" style="margin-top:10px"><button class="pri" id="bSave" data-i18n="b_save"></button></div>
+  </div>
+  <div class="box">
+    <h3 data-i18n="set_exp"></h3>
+    <div class="toolbar">
+      <button id="bExpFilter" data-i18n="b_exp_json"></button>
+      <button id="bExpTxt" data-i18n="b_exp_txt"></button>
+      <button id="bExpAll" data-i18n="b_exp_all"></button>
+    </div>
+    <div class="sub" data-i18n="exp_note"></div>
+    <div class="toolbar" style="margin-top:12px"><button class="danger" id="bClear" data-i18n="b_clear"></button></div>
+  </div>
+</section>
+</main>
+
+<nav>
+  <button data-s="s-list" class="act" data-i18n="nav_list"></button>
+  <button data-s="s-stat" data-i18n="nav_stat"></button>
+  <button data-s="s-set" data-i18n="nav_set"></button>
+</nav>
+<div class="toast" id="toast"></div>
+<script>
+"use strict";
+const SH = "/data/adb/notifdump/bin/notifdump.sh";
+const $ = id => document.getElementById(id);
+const PAGE = 80;
+
+let ALL = [], VIEW = [], shown = 0, labels = {}, info = null;
+
+/* ================= TERJEMAHAN / TRANSLATIONS ================= */
+const I18N = {
+  id: {
+    title: "Riwayat Notifikasi", loading: "Memuat…",
+    search_ph: "Cari judul, isi, pengirim, paket…",
+    lbl_app: "Aplikasi", lbl_type: "Jenis", lbl_from: "Dari tanggal", lbl_to: "Sampai tanggal", lbl_sort: "Urutkan",
+    all_apps: "Semua aplikasi",
+    type_posted: "Notifikasi", type_all: "+ Event dihapus", type_removed: "Hanya dihapus",
+    sort_new: "Terbaru dulu", sort_old: "Terlama dulu", sort_app: "Aplikasi (A–Z)", sort_title: "Judul (A–Z)",
+    sort_len: "Isi terpanjang", sort_busy: "Aplikasi tersering",
+    reset: "Reset filter", grp: "Kelompokkan per aplikasi", nosum: "Sembunyikan ringkasan grup",
+    st_apps: "Per aplikasi", st_hours: "Per jam (0–23)", st_reasons: "Alasan dihapus",
+    b_start: "Jalankan", b_restart: "Mulai ulang", b_stop: "Hentikan",
+    set_lang: "Bahasa tampilan", set_lang_s: "Juga dipakai untuk log dan perintah notifhist",
+    lang_auto: "Otomatis ({0})",
+    set_data: "Data yang dimuat", set_limit: "Jumlah entri terakhir", set_limit_s: "Data dimuat bertahap, yang terbaru dulu",
+    all: "Semua", b_reload: "Muat ulang data",
+    set_rec: "Pencatatan",
+    set_skip: "Lewati notifikasi berjalan", set_skip_s: "Musik, progres unduhan, layanan latar",
+    set_cancel: "Catat notifikasi dihapus", set_cancel_s: "Beserta alasan (diketuk, diusap, dll.)",
+    set_delay: "Jeda ambil isi (detik)",
+    set_maxkb: "Ukuran maks log (KB)", set_maxkb_s: "Lewat dari ini, log dirotasi",
+    set_excl: "Aplikasi yang diabaikan", set_excl_s: "Nama paket, pisahkan spasi", excl_ph: "com.contoh.app com.lain.app",
+    b_save: "Simpan & mulai ulang",
+    set_exp: "Ekspor & hapus",
+    b_exp_json: "Ekspor hasil filter (.json)", b_exp_txt: "Ekspor hasil filter (.txt)", b_exp_all: "Ekspor semua (txt + jsonl)",
+    exp_note: "File disimpan di /sdcard/Download — dapat dibaca aplikasi lain yang punya izin penyimpanan.",
+    b_clear: "Hapus seluruh riwayat",
+    nav_list: "Riwayat", nav_stat: "Statistik", nav_set: "Pengaturan",
+
+    no_api: "API ksu tidak tersedia", timeout: "waktu habis",
+    info_err: "Tidak bisa membaca status modul.",
+    mod_inactive: "Modul belum aktif. Reboot setelah memasang, atau periksa apakah modul dinonaktifkan.",
+    s_active: "aktif", s_hung: "macet?", s_stopped: "dihentikan", s_dead: "mati",
+    hb_none: "belum ada detak", hb_ago: "detak {0} lalu", info_line: "{0} · {1} entri · log {2} KB",
+    a_dead_wd: "Daemon mati — watchdog akan menghidupkannya dalam ≤1 menit.",
+    a_dead_all: "Daemon dan watchdog mati. Ketuk Pengaturan → Jalankan.",
+    a_stale: "Daemon tidak merespons (detak {0} lalu). Watchdog akan memulai ulang otomatis.",
+    a_nowd: "Watchdog tidak aktif — daemon akan menyalakannya kembali dalam ≤30 detik.",
+    a_stopped: "Pencatatan dihentikan manual. Notifikasi baru tidak dicatat sampai dijalankan lagi.",
+    h_hb: "Detak", h_rst: "Restart otomatis",
+    running: "berjalan", active: "aktif", off: "mati", ago: "{0} lalu",
+    rst_val: "{0}× · terakhir {1}", never: "belum pernah",
+    why_dead: "daemon mati", why_hung: "daemon macet (detak {0} lalu)",
+    sec: "{0} dtk", min: "{0} mnt", hour: "{0} jam",
+    loading_n: "Memuat {0}/{1}…", loading_hist: "Memuat riwayat…",
+    load_partial: "{0} entri dimuat, sisanya gagal: ", load_fail: "Gagal memuat: ",
+    results: "{0} hasil dari {1} aplikasi",
+    no_match: "Tidak ada yang cocok dengan filter.",
+    no_hist: "Belum ada riwayat. Pastikan daemon aktif, lalu tunggu notifikasi masuk.",
+    removed_body: "Dihapus — {0}", tag_removed: "dihapus", tag_gsum: "ringkasan grup", tag_ongoing: "berjalan",
+    d_pkg: "Paket", d_app: "Aplikasi", d_time: "Waktu", d_reason: "Alasan", reason_code: "{0} (kode {1})",
+    d_text: "Teks", d_big: "Teks lengkap", d_msgs: "Pesan", d_chan: "Channel", d_cat: "Kategori",
+    d_imp: "Prioritas", d_removed: "Dihapus", d_key: "Key",
+    a_copy: "Salin isi", a_only: "Hanya aplikasi ini", a_ignore: "Abaikan aplikasi ini",
+    copied: "Disalin", confirm_ignore: "Berhenti mencatat notifikasi dari {0}?\n(riwayat lama tetap ada)",
+    more_n: "+ {0} lagi", show_more: "Tampilkan lebih banyak ({0} lagi)",
+    no_data: "Belum ada data.", stat_note: "· {0} notifikasi",
+    save_fail: "Gagal menyimpan {0}: ", saved: "Tersimpan, daemon dimulai ulang", done: "Selesai",
+    write_fail: "Gagal menulis file: ", nothing_export: "Tidak ada data untuk diekspor", saved_to: "Disimpan: {0}",
+    confirm_clear: "Hapus SELURUH riwayat notifikasi? Tindakan ini tidak bisa dibatalkan.",
+    cleared: "Riwayat dihapus", reloaded: "Data dimuat ulang", lang_changed: "Bahasa diganti",
+    ex_tag: "DIHAPUS", ex_title: "Judul  ", ex_reason: "Alasan ", ex_msgs: "Pesan  ",
+    code: "kode {0}",
+  },
+  en: {
+    title: "Notification History", loading: "Loading…",
+    search_ph: "Search title, text, sender, package…",
+    lbl_app: "App", lbl_type: "Type", lbl_from: "From date", lbl_to: "To date", lbl_sort: "Sort by",
+    all_apps: "All apps",
+    type_posted: "Notifications", type_all: "+ Removal events", type_removed: "Removals only",
+    sort_new: "Newest first", sort_old: "Oldest first", sort_app: "App (A–Z)", sort_title: "Title (A–Z)",
+    sort_len: "Longest text", sort_busy: "Busiest app",
+    reset: "Reset filters", grp: "Group by app", nosum: "Hide group summaries",
+    st_apps: "By app", st_hours: "By hour (0–23)", st_reasons: "Removal reasons",
+    b_start: "Start", b_restart: "Restart", b_stop: "Stop",
+    set_lang: "Display language", set_lang_s: "Also used for the log and the notifhist command",
+    lang_auto: "Automatic ({0})",
+    set_data: "Data to load", set_limit: "Latest entries", set_limit_s: "Loaded in batches, newest first",
+    all: "All", b_reload: "Reload data",
+    set_rec: "Recording",
+    set_skip: "Skip ongoing notifications", set_skip_s: "Music, download progress, background services",
+    set_cancel: "Log removed notifications", set_cancel_s: "With the reason (tapped, swiped, etc.)",
+    set_delay: "Read delay (seconds)",
+    set_maxkb: "Max log size (KB)", set_maxkb_s: "The log is rotated beyond this size",
+    set_excl: "Ignored apps", set_excl_s: "Package names, separated by spaces", excl_ph: "com.example.app com.other.app",
+    b_save: "Save & restart",
+    set_exp: "Export & delete",
+    b_exp_json: "Export filtered (.json)", b_exp_txt: "Export filtered (.txt)", b_exp_all: "Export everything (txt + jsonl)",
+    exp_note: "Files are saved to /sdcard/Download — readable by other apps that have storage permission.",
+    b_clear: "Delete all history",
+    nav_list: "History", nav_stat: "Stats", nav_set: "Settings",
+
+    no_api: "ksu API not available", timeout: "timed out",
+    info_err: "Cannot read the module status.",
+    mod_inactive: "The module is not active. Reboot after installing, or check whether the module is disabled.",
+    s_active: "active", s_hung: "hung?", s_stopped: "stopped", s_dead: "not running",
+    hb_none: "no heartbeat yet", hb_ago: "heartbeat {0} ago", info_line: "{0} · {1} entries · log {2} KB",
+    a_dead_wd: "The daemon is down — the watchdog will restart it within 1 minute.",
+    a_dead_all: "The daemon and watchdog are both down. Go to Settings → Start.",
+    a_stale: "The daemon is not responding (heartbeat {0} ago). The watchdog will restart it automatically.",
+    a_nowd: "The watchdog is not running — the daemon will relaunch it within 30 seconds.",
+    a_stopped: "Recording was stopped manually. New notifications are not logged until you start it again.",
+    h_hb: "Heartbeat", h_rst: "Auto restarts",
+    running: "running", active: "active", off: "off", ago: "{0} ago",
+    rst_val: "{0}× · last {1}", never: "never",
+    why_dead: "daemon dead", why_hung: "daemon hung (heartbeat {0} ago)",
+    sec: "{0}s", min: "{0} min", hour: "{0} h",
+    loading_n: "Loading {0}/{1}…", loading_hist: "Loading history…",
+    load_partial: "Loaded {0}, the rest failed: ", load_fail: "Failed to load: ",
+    results: "{0} result{s0} from {1} app{s1}",
+    no_match: "Nothing matches the filters.",
+    no_hist: "No history yet. Make sure the daemon is running, then wait for notifications to arrive.",
+    removed_body: "Removed — {0}", tag_removed: "removed", tag_gsum: "group summary", tag_ongoing: "ongoing",
+    d_pkg: "Package", d_app: "App", d_time: "Time", d_reason: "Reason", reason_code: "{0} (code {1})",
+    d_text: "Text", d_big: "Full text", d_msgs: "Messages", d_chan: "Channel", d_cat: "Category",
+    d_imp: "Importance", d_removed: "Removed", d_key: "Key",
+    a_copy: "Copy text", a_only: "Only this app", a_ignore: "Ignore this app",
+    copied: "Copied", confirm_ignore: "Stop recording notifications from {0}?\n(existing history is kept)",
+    more_n: "+ {0} more", show_more: "Show more ({0} left)",
+    no_data: "No data yet.", stat_note: "· {0} notification{s0}",
+    save_fail: "Failed to save {0}: ", saved: "Saved, daemon restarted", done: "Done",
+    write_fail: "Failed to write file: ", nothing_export: "Nothing to export", saved_to: "Saved: {0}",
+    confirm_clear: "Delete ALL notification history? This cannot be undone.",
+    cleared: "History deleted", reloaded: "Data reloaded", lang_changed: "Language changed",
+    ex_tag: "REMOVED", ex_title: "Title  ", ex_reason: "Reason ", ex_msgs: "Messages",
+    code: "code {0}",
+  },
+};
+// alasan notifikasi dihapus (NotificationListenerService.REASON_*)
+const REASONS = {
+  id: { 1: "diketuk pengguna", 2: "diusap/dihapus pengguna", 3: "hapus semua", 4: "error", 5: "paket berubah",
+        6: "pengguna dihentikan", 7: "paket diblokir", 8: "dibatalkan aplikasi", 9: "semua dibatalkan aplikasi",
+        10: "dihapus listener", 11: "dihapus listener", 12: "ringkasan grup dihapus", 13: "optimasi grup",
+        14: "paket disuspend", 15: "profil dimatikan", 17: "channel dimatikan", 18: "ditunda (snooze)",
+        19: "kedaluwarsa (timeout)", 20: "channel dihapus" },
+  en: { 1: "tapped by user", 2: "dismissed by user", 3: "clear all", 4: "error", 5: "package changed",
+        6: "user stopped", 7: "package banned", 8: "cancelled by app", 9: "all cancelled by app",
+        10: "removed by listener", 11: "removed by listener", 12: "group summary removed", 13: "group optimization",
+        14: "package suspended", 15: "profile turned off", 17: "channel disabled", 18: "snoozed",
+        19: "timed out", 20: "channel removed" },
+};
+
+// tebakan awal dari WebView, lalu diganti bahasa hasil deteksi modul (webinfo)
+let LANG = /^(id|in)\b/i.test(navigator.language || "") ? "id" : "en";
+function t(key, ...a) {
+  const s = (I18N[LANG] && I18N[LANG][key]) ?? I18N.en[key] ?? key;
+  // {sN} = akhiran jamak Inggris untuk argumen ke-N ("" bila nilainya 1, selain itu "s")
+  return s.replace(/\{s(\d)\}/g, (_, i) => Number(String(a[i]).replace(/\D/g, "")) === 1 ? "" : "s")
+          .replace(/\{(\d)\}/g, (_, i) => a[i] ?? "");
+}
+const NUM = n => Number(n || 0).toLocaleString(LANG === "id" ? "id-ID" : "en-US");
+function applyStatic() {
+  document.documentElement.lang = LANG;
+  document.title = t("title");
+  document.querySelectorAll("[data-i18n]").forEach(el => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll("[data-i18n-ph]").forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
+  const sys = info ? info.sys_lang : LANG;
+  $("optAuto").textContent = t("lang_auto", sys === "id" ? "Bahasa Indonesia" : "English");
+}
+function setLang(l) {
+  if (l !== "id" && l !== "en") l = "en";
+  const changed = l !== LANG;
+  LANG = l;
+  applyStatic();
+  if (changed && ALL.length) { fillApps(); apply(); stats(); }
+}
+function reasonText(o) {
+  const c = o.reason_code;
+  if (c !== undefined && c !== null && REASONS[LANG][c]) return REASONS[LANG][c];
+  if (c !== undefined && c !== null && c !== 0) return t("code", c);
+  return o.reason || "";
+}
+function whyText(w) {
+  w = String(w || "");
+  if (w === "dead" || /^daemon mati/.test(w)) return t("why_dead");
+  const m = w.match(/^hung:(\d+)/) || w.match(/detak (\d+)/);
+  if (m) return t("why_hung", fmtAge(+m[1]));
+  return w;
+}
+
+/* ---------- jembatan ke root (KernelSU / APatch / WebUI X / MMRL) ---------- */
+let seq = 0;
+function exec(cmd, ms = 30000) {
+  return new Promise((resolve) => {
+    if (typeof ksu === "undefined" || !ksu.exec) {
+      resolve({ errno: 127, stdout: "", stderr: t("no_api") }); return;
+    }
+    const cb = "__nd_cb" + (++seq) + "_" + Date.now();
+    const tm = setTimeout(() => { window[cb] = () => delete window[cb]; resolve({ errno: 124, stdout: "", stderr: t("timeout") }); }, ms);
+    window[cb] = (errno, stdout, stderr) => { clearTimeout(tm); delete window[cb]; resolve({ errno, stdout, stderr }); };
+    try { ksu.exec(cmd, "{}", cb); } catch (e) { clearTimeout(tm); delete window[cb]; resolve({ errno: 1, stdout: "", stderr: String(e) }); }
+  });
+}
+function toast(m) {
+  try { if (typeof ksu !== "undefined" && ksu.toast) { ksu.toast(m); return; } } catch (e) {}
+  const el = $("toast"); el.textContent = m; el.classList.add("show");
+  clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.remove("show"), 2200);
+}
+const sq = s => "'" + String(s).replace(/'/g, "'\\''") + "'";
+const b64 = s => { const u = new TextEncoder().encode(s); let b = ""; for (let i = 0; i < u.length; i += 0x8000) b += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(b); };
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+/* ---------- label aplikasi (bila manager mendukung) ---------- */
+function loadLabels(pkgs) {
+  try {
+    if (!pkgs.length || typeof ksu === "undefined" || !ksu.getPackagesInfo) return;
+    const r = JSON.parse(ksu.getPackagesInfo(JSON.stringify(pkgs)));
+    (Array.isArray(r) ? r : []).forEach(p => { if (p && p.packageName && p.appLabel) labels[p.packageName] = p.appLabel; });
+  } catch (e) {}
+}
+const appName = p => labels[p] || p;
+
+/* ---------- status ---------- */
+async function loadInfo(fillConf) {
+  const r = await exec(`sh ${SH} webinfo`);
+  try { info = JSON.parse(r.stdout.trim()); } catch (e) { info = null; }
+  if (info && info.lang) setLang(info.lang); else applyStatic();
+  renderInfo(fillConf, r);
+}
+function renderInfo(fillConf, r) {
+  const st = $("st"), al = $("alert");
+  if (!info) {
+    st.className = "pill off"; st.textContent = "error";
+    $("info").textContent = (r && r.stderr) || t("info_err");
+    al.className = "alert show"; al.textContent = t("mod_inactive");
+    return;
+  }
+  const age = info.hb_age, stale = info.running && (age < 0 || age > info.hb_stale);
+  let state, cls;
+  if (info.running && !stale) { state = t("s_active"); cls = "on"; }
+  else if (info.running) { state = t("s_hung"); cls = "warn"; }
+  else if (info.stopped) { state = t("s_stopped"); cls = ""; }
+  else { state = t("s_dead"); cls = "off"; }
+  st.className = "pill " + cls; st.textContent = state;
+
+  const hb = age < 0 ? t("hb_none") : t("hb_ago", fmtAge(age));
+  $("info").textContent = t("info_line", hb, NUM(info.entries), NUM(info.log_kb));
+
+  let msg = "", warnOnly = false;
+  if (!info.running && !info.stopped) msg = info.watchdog ? t("a_dead_wd") : t("a_dead_all");
+  else if (stale) msg = t("a_stale", fmtAge(age));
+  else if (info.running && !info.watchdog) { msg = t("a_nowd"); warnOnly = true; }
+  else if (info.stopped) { msg = t("a_stopped"); warnOnly = true; }
+  al.className = "alert" + (msg ? " show" : "") + (warnOnly ? " w" : ""); al.textContent = msg;
+
+  const yes = (b, a, z) => `<span class="${b ? "ok" : "bad"}">${b ? a : z}</span>`;
+  const oomOk = info.oom === "-1000";
+  $("health").innerHTML = [
+    ["Daemon", info.running ? `${yes(!stale, t("running"), t("s_hung"))} · pid ${info.pid}` : yes(false, "", info.stopped ? t("s_stopped") : t("s_dead"))],
+    [t("h_hb"), age < 0 ? "—" : t("ago", fmtAge(age))],
+    ["Watchdog", yes(info.watchdog, t("active"), t("off"))],
+    ["Anti-LMK", info.running ? `<span class="${oomOk ? "ok" : "wn"}">oom_score_adj ${esc(info.oom)}</span>${oomOk ? "" : " (target -1000)"}` : "—"],
+    [t("h_rst"), info.restarts ? `${t("rst_val", info.restarts, esc(info.restart_last))}<br><span class="sub">${esc(whyText(info.restart_why))}</span>` : t("never")],
+  ].map(([k, v]) => `<div>${k}</div><div>${v}</div>`).join("");
+
+  if (fillConf) {
+    const c = info.conf;
+    $("cSKIP_ONGOING").checked = c.SKIP_ONGOING === "1";
+    $("cLOG_CANCEL").checked = c.LOG_CANCEL === "1";
+    $("cDELAY").value = c.DELAY; $("cMAX_KB").value = c.MAX_KB; $("cEXCLUDE").value = c.EXCLUDE;
+    $("uiLang").value = ["auto", "id", "en"].includes(c.UI_LANG) ? c.UI_LANG : "auto";
+  }
+}
+function fmtAge(s) { return s < 60 ? t("sec", s) : s < 3600 ? t("min", Math.floor(s / 60)) : t("hour", Math.floor(s / 3600)); }
+
+/* ---------- data ---------- */
+const CHUNK = 100;        // baris per panggilan; output besar sekaligus bisa macet di jembatan WebUI
+let loadGen = 0;
+
+async function loadData() {
+  const gen = ++loadGen;
+  const total = info ? info.entries : 0;
+  const lim = parseInt($("limit").value) || 0;
+  const want = lim > 0 ? Math.min(lim, total) : total;
+  const rows = [];
+  let skip = 0, err = "", firstShown = false;
+  $("count").textContent = want ? t("loading_n", 0, NUM(want)) : t("loading_hist");
+  while (skip < want || (!want && skip === 0)) {
+    const n = want ? Math.min(CHUNK, want - skip) : CHUNK;
+    const r = await exec(`sh ${SH} webdata ${skip} ${n}`);
+    if (gen !== loadGen) return;                       // dibatalkan oleh muat ulang
+    if (r.errno) { err = r.stderr || "errno " + r.errno; break; }
+    let got = 0;
+    for (const line of r.stdout.split("\n")) {
+      if (!line) continue; got++;
+      try { rows.push(JSON.parse(line)); } catch (e) {}
+    }
+    skip += n;
+    if (!got) break;
+    if (!firstShown || skip >= want) { finalize(rows); firstShown = true; }
+    if (skip < want) $("count").textContent = t("loading_n", NUM(skip), NUM(want)) + " · " + resultsText();
+    if (!want) break;
+  }
+  finalize(rows);
+  if (err) $("count").textContent = (rows.length ? t("load_partial", rows.length) : t("load_fail")) + err;
+}
+
+function finalize(src) {
+  // pasangkan event "removed" ke notifikasi asalnya
+  const rows = src.slice().sort((a, b) => a.time_ms - b.time_ms);
+  const lastByKey = new Map();
+  rows.forEach((o, i) => {
+    o._i = i;
+    o.pkg = o.pkg || "";
+    if (o.event === "posted") {
+      lastByKey.set((o.key || "").replace(/[^|]*$/, ""), o);
+      o._body = [o.title, o.text, o.big_text, o.messages, o.extras && o.extras["android.textLines"]].filter(Boolean).join("\n");
+    } else if (o.event === "removed") {
+      const p = lastByKey.get(o.key_prefix);
+      if (p && !p._removed) { p._removed = o; o._for = p; }
+      o._body = o.title || "";
+    }
+    o._day = (o.time || "").slice(0, 10);
+  });
+  loadLabels([...new Set(rows.map(o => o.pkg))].filter(p => !(p in labels)));
+  // alasan dalam dua bahasa ikut diindeks, jadi pencarian "diusap" maupun "dismissed" sama-sama ketemu
+  rows.forEach(o => {
+    const rs = o.event === "removed" ? [o.reason, REASONS.id[o.reason_code], REASONS.en[o.reason_code]].filter(Boolean).join("\n") : "";
+    o._hay = (o.pkg + "\n" + appName(o.pkg) + "\n" + o._body + "\n" + (o.channel || "") + "\n" + rs).toLowerCase();
+  });
+  ALL = rows;
+  fillApps();
+  apply();
+  stats();
+}
+
+function fillApps() {
+  const cnt = {};
+  ALL.forEach(o => { if (o.event === "posted") cnt[o.pkg] = (cnt[o.pkg] || 0) + 1; });
+  const sel = $("fApp"), cur = sel.value;
+  sel.innerHTML = `<option value="">${esc(t("all_apps"))}</option>` +
+    Object.keys(cnt).sort((a, b) => appName(a).localeCompare(appName(b)))
+      .map(p => `<option value="${esc(p)}">${esc(appName(p))} (${NUM(cnt[p])})</option>`).join("");
+  sel.value = cnt[cur] ? cur : "";
+}
+
+/* ---------- filter & sortir ---------- */
+function resultsText() { return VIEW.length ? t("results", NUM(VIEW.length), new Set(VIEW.map(o => o.pkg)).size) : ""; }
+function apply() {
+  const q = $("q").value.trim().toLowerCase();
+  const terms = q ? q.split(/\s+/) : [];
+  const app = $("fApp").value, type = $("fType").value;
+  const from = $("dFrom").value, to = $("dTo").value, noSum = $("noSum").checked;
+  VIEW = ALL.filter(o => {
+    if (type === "posted" && o.event !== "posted") return false;
+    if (type === "removed" && o.event !== "removed") return false;
+    if (app && o.pkg !== app) return false;
+    if (from && o._day < from) return false;
+    if (to && o._day > to) return false;
+    if (noSum && o.group_summary) return false;
+    for (const w of terms) if (!o._hay.includes(w)) return false;
+    return true;
+  });
+  const s = $("sort").value, cmpS = (a, b) => a.localeCompare(b, LANG, { sensitivity: "base" });
+  if (s === "new") VIEW.sort((a, b) => b.time_ms - a.time_ms);
+  else if (s === "old") VIEW.sort((a, b) => a.time_ms - b.time_ms);
+  else if (s === "app") VIEW.sort((a, b) => cmpS(appName(a.pkg), appName(b.pkg)) || b.time_ms - a.time_ms);
+  else if (s === "title") VIEW.sort((a, b) => cmpS(a.title || "￿", b.title || "￿") || b.time_ms - a.time_ms);
+  else if (s === "len") VIEW.sort((a, b) => (b._body || "").length - (a._body || "").length);
+  else if (s === "busy") {
+    const c = {}; VIEW.forEach(o => c[o.pkg] = (c[o.pkg] || 0) + 1);
+    VIEW.sort((a, b) => (c[b.pkg] - c[a.pkg]) || cmpS(a.pkg, b.pkg) || b.time_ms - a.time_ms);
+  }
+  shown = 0; $("list").innerHTML = "";
+  $("count").textContent = resultsText();
+  if (!VIEW.length) $("list").innerHTML = `<div class="empty">${esc(ALL.length ? t("no_match") : t("no_hist"))}</div>`;
+  render();
+}
+
+function hl(s, terms) {
+  let h = esc(s);
+  for (const w of terms) { if (w.length < 2) continue; h = h.replace(new RegExp(esc(w).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), m => `<mark>${m}</mark>`); }
+  return h;
+}
+
+function card(o, terms) {
+  const d = document.createElement("div");
+  const rm = o.event === "removed";
+  d.className = "card" + (rm ? " rm" : "");
+  const body = rm ? t("removed_body", reasonText(o)) : (o.big_text && o.big_text.length > (o.text || "").length ? o.big_text : (o.text || o.messages || ""));
+  const tags = [];
+  if (rm) tags.push(`<span class="tag r">${esc(t("tag_removed"))}</span>`);
+  if (o.category) tags.push(`<span class="tag">${esc(o.category)}</span>`);
+  if (o.group_summary) tags.push(`<span class="tag g">${esc(t("tag_gsum"))}</span>`);
+  if (o.ongoing) tags.push(`<span class="tag g">${esc(t("tag_ongoing"))}</span>`);
+  if (o._removed) tags.push(`<span class="tag r">${esc(reasonText(o._removed))} · ${esc((o._removed.time || "").slice(11))}</span>`);
+  d.innerHTML = `
+    <div class="top"><div class="app">${esc(appName(o.pkg))}</div><div class="time">${esc(o.time)}</div></div>
+    ${o.title ? `<div class="title">${hl(o.title, terms)}</div>` : ""}
+    ${body ? `<div class="text">${hl(body, terms)}</div>` : ""}
+    ${tags.length ? `<div class="tags">${tags.join("")}</div>` : ""}
+    <div class="detail"></div>`;
+  d.addEventListener("click", e => {
+    if (e.target.closest("button")) return;
+    const det = d.querySelector(".detail");
+    if (!det.dataset.done) { det.innerHTML = detail(o); det.dataset.done = 1; bindActs(det, o); }
+    d.classList.toggle("open");
+  });
+  return d;
+}
+
+function detail(o) {
+  const rows = [[t("d_pkg"), o.pkg]];
+  if (labels[o.pkg]) rows.push([t("d_app"), labels[o.pkg]]);
+  rows.push([t("d_time"), o.time]);
+  if (o.event === "removed") rows.push([t("d_reason"), t("reason_code", reasonText(o), o.reason_code)]);
+  else {
+    if (o.text) rows.push([t("d_text"), o.text]);
+    if (o.big_text && o.big_text !== o.text) rows.push([t("d_big"), o.big_text]);
+    if (o.messages) rows.push([t("d_msgs"), o.messages]);
+    rows.push([t("d_chan"), o.channel], [t("d_cat"), o.category], [t("d_imp"), o.importance]);
+    if (o._removed) rows.push([t("d_removed"), `${o._removed.time} — ${reasonText(o._removed)}`]);
+    rows.push([t("d_key"), o.key]);
+    const ex = o.extras || {};
+    for (const k of Object.keys(ex)) {
+      if (["android.title", "android.text", "android.bigText", "android.messages"].includes(k) || ex[k] === "") continue;
+      rows.push([k.replace(/^android\./, ""), ex[k]]);
+    }
+  }
+  return `<div class="kv">${rows.filter(r => r[1] !== undefined && r[1] !== "").map(r => `<div>${esc(r[0])}</div><div>${esc(r[1])}</div>`).join("")}</div>
+    <div class="acts">
+      <button data-a="copy">${esc(t("a_copy"))}</button>
+      <button data-a="app">${esc(t("a_only"))}</button>
+      <button data-a="ign" class="danger">${esc(t("a_ignore"))}</button>
+    </div>`;
+}
+
+function bindActs(det, o) {
+  det.querySelectorAll("button").forEach(b => b.addEventListener("click", async () => {
+    const a = b.dataset.a;
+    if (a === "copy") {
+      const txt = `[${o.time}] ${appName(o.pkg)}\n${o.title || ""}\n${o.big_text || o.text || ""}${o.messages ? "\n" + o.messages : ""}`;
+      try { await navigator.clipboard.writeText(txt); toast(t("copied")); }
+      catch (e) { const ta = document.createElement("textarea"); ta.value = txt; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); toast(t("copied")); }
+    } else if (a === "app") {
+      $("fApp").value = o.pkg; apply(); window.scrollTo({ top: 0, behavior: "smooth" });
+    } else if (a === "ign") {
+      if (!confirm(t("confirm_ignore", appName(o.pkg)))) return;
+      const cur = (info && info.conf.EXCLUDE || "").split(/\s+/).filter(Boolean);
+      if (!cur.includes(o.pkg)) cur.push(o.pkg);
+      await saveConf({ EXCLUDE: cur.join(" ") });
+    }
+  }));
+}
+
+function render() {
+  const list = $("list"), terms = $("q").value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const grp = $("grp").checked;
+  const end = Math.min(VIEW.length, shown + PAGE);
+  const frag = document.createDocumentFragment();
+  if (grp) {
+    // mode kelompok: render per aplikasi, urutan grup mengikuti urutan pertama di VIEW
+    if (shown === 0) {
+      const groups = new Map();
+      VIEW.forEach(o => { if (!groups.has(o.pkg)) groups.set(o.pkg, []); groups.get(o.pkg).push(o); });
+      for (const [p, arr] of groups) {
+        const h = document.createElement("div"); h.className = "grp";
+        h.innerHTML = `${esc(appName(p))} <span>${NUM(arr.length)} ▾</span>`;
+        const box = document.createElement("div");
+        let n = 0; const more = () => { const f = document.createDocumentFragment(); arr.slice(n, n + 20).forEach(o => f.appendChild(card(o, terms))); n += 20; box.appendChild(f); if (n < arr.length) { const b = document.createElement("button"); b.className = "more"; b.textContent = t("more_n", NUM(arr.length - n)); b.onclick = () => { b.remove(); more(); }; box.appendChild(b); } };
+        let opened = false;
+        h.onclick = () => { if (!opened) { more(); opened = true; } box.hidden = !box.hidden; h.querySelector("span").textContent = `${NUM(arr.length)} ${box.hidden ? "▸" : "▾"}`; };
+        box.hidden = true; h.querySelector("span").textContent = `${NUM(arr.length)} ▸`;
+        frag.append(h, box);
+      }
+      shown = VIEW.length;
+    }
+  } else {
+    for (let i = shown; i < end; i++) frag.appendChild(card(VIEW[i], terms));
+    shown = end;
+  }
+  list.appendChild(frag);
+  $("more").hidden = grp || shown >= VIEW.length;
+  if (!$("more").hidden) $("more").textContent = t("show_more", NUM(VIEW.length - shown));
+}
+
+/* ---------- statistik ---------- */
+function bars(el, items, max) {
+  el.innerHTML = items.length ? items.map(([n, v]) => `<div class="stat"><div class="n" title="${esc(n)}">${esc(n)}</div><div class="bar"><i style="width:${(v / max * 100).toFixed(1)}%"></i></div><b>${NUM(v)}</b></div>`).join("") : `<div class="sub">${esc(t("no_data"))}</div>`;
+}
+function stats() {
+  const posted = ALL.filter(o => o.event === "posted"), apps = {}, hours = new Array(24).fill(0), rs = {};
+  posted.forEach(o => { apps[o.pkg] = (apps[o.pkg] || 0) + 1; const h = parseInt((o.time || "").slice(11, 13)); if (h >= 0) hours[h]++; });
+  ALL.filter(o => o.event === "removed").forEach(o => { const k = reasonText(o); rs[k] = (rs[k] || 0) + 1; });
+  const a = Object.entries(apps).sort((x, y) => y[1] - x[1]).map(([p, v]) => [appName(p), v]);
+  bars($("statApps"), a, a[0] ? a[0][1] : 1);
+  $("statNote").textContent = t("stat_note", NUM(posted.length));
+  const hm = Math.max(1, ...hours);
+  bars($("statHours"), hours.map((v, i) => [String(i).padStart(2, "0") + ":00", v]), hm);
+  const r = Object.entries(rs).sort((x, y) => y[1] - x[1]);
+  bars($("statReasons"), r, r[0] ? r[0][1] : 1);
+}
+
+/* ---------- pengaturan & aksi ---------- */
+async function saveConf(obj, okMsg) {
+  for (const [k, v] of Object.entries(obj)) {
+    const r = await exec(`sh ${SH} setconf ${k} ${b64(String(v))}`);
+    if (!r.stdout.includes("ok")) { toast(t("save_fail", k) + (r.stdout || r.stderr)); return false; }
+  }
+  await exec(`sh ${SH} restart`);
+  await loadInfo(true);
+  toast(okMsg ? t(okMsg) : t("saved"));
+  return true;
+}
+async function daemon(cmd) {
+  const r = await exec(`sh ${SH} ${cmd}`);
+  toast((r.stdout || r.stderr || "").trim().split("\n").pop() || t("done"));
+  setTimeout(() => loadInfo(false), 800);
+}
+async function writeFile(path, text) {
+  const data = b64(text), CH = 60000;
+  let r = await exec(`: > ${sq(path)}`);
+  for (let i = 0; i < data.length && !r.errno; i += CH) r = await exec(`echo ${data.slice(i, i + CH)} | base64 -d >> ${sq(path)}`);
+  if (r.errno) { toast(t("write_fail") + r.stderr); return false; }
+  await exec(`chmod 0660 ${sq(path)}`);
+  return true;
+}
+const stamp = () => { const d = new Date(), z = n => String(n).padStart(2, "0"); return `${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}`; };
+function clean(o) { const c = {}; for (const k in o) if (!k.startsWith("_")) c[k] = o[k]; return c; }
+
+$("bExpFilter").onclick = async () => {
+  if (!VIEW.length) return toast(t("nothing_export"));
+  const p = `/sdcard/Download/notifdump-filter-${stamp()}.json`;
+  if (await writeFile(p, JSON.stringify(VIEW.map(clean), null, 2))) toast(t("saved_to", p));
+};
+$("bExpTxt").onclick = async () => {
+  if (!VIEW.length) return toast(t("nothing_export"));
+  const txt = VIEW.map(o => o.event === "removed"
+    ? `===== ${o.time} | ${o.pkg} | ${t("ex_tag")} =====\n${t("ex_title")}: ${o.title || ""}\n${t("ex_reason")}: ${reasonText(o)}\n`
+    : `===== ${o.time} | ${appName(o.pkg)} (${o.pkg}) =====\n${t("ex_title")}: ${o.title || ""}\n${o.big_text || o.text || ""}${o.messages ? "\n" + t("ex_msgs") + ":\n" + o.messages : ""}\nChannel: ${o.channel || ""}\n`).join("\n");
+  const p = `/sdcard/Download/notifdump-filter-${stamp()}.txt`;
+  if (await writeFile(p, txt)) toast(t("saved_to", p));
+};
+$("bExpAll").onclick = () => daemon("export");
+$("bClear").onclick = async () => {
+  if (!confirm(t("confirm_clear"))) return;
+  await exec(`sh ${SH} clear`); toast(t("cleared")); await loadInfo(false); await loadData();
+};
+$("bStart").onclick = () => daemon("start");
+$("bStop").onclick = () => daemon("stop");
+$("bRestart").onclick = () => daemon("restart");
+$("bReload").onclick = async () => { await loadInfo(true); await loadData(); toast(t("reloaded")); };
+$("bSave").onclick = () => saveConf({
+  SKIP_ONGOING: $("cSKIP_ONGOING").checked ? 1 : 0,
+  LOG_CANCEL: $("cLOG_CANCEL").checked ? 1 : 0,
+  DELAY: Math.max(0, parseInt($("cDELAY").value) || 1),
+  MAX_KB: Math.max(512, parseInt($("cMAX_KB").value) || 20480),
+  EXCLUDE: $("cEXCLUDE").value.trim().replace(/[^A-Za-z0-9._\s]/g, "").replace(/\s+/g, " "),
+});
+// ganti bahasa: disimpan ke config (log & notifhist ikut), daemon dimulai ulang agar label log baru dipakai
+$("uiLang").addEventListener("change", async e => {
+  const sel = e.target; sel.disabled = true;
+  await saveConf({ UI_LANG: sel.value }, "lang_changed");
+  sel.disabled = false;
+});
+
+/* ---------- UI ---------- */
+let qt;
+$("q").addEventListener("input", () => { clearTimeout(qt); qt = setTimeout(apply, 220); });
+["fApp", "sort", "fType", "dFrom", "dTo", "grp", "noSum"].forEach(id => $(id).addEventListener("change", apply));
+$("more").onclick = render;
+$("reset").onclick = () => { $("q").value = ""; $("fApp").value = ""; $("fType").value = "posted"; $("dFrom").value = ""; $("dTo").value = ""; $("sort").value = "new"; $("grp").checked = false; $("noSum").checked = false; apply(); };
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("act", x === b));
+  document.querySelectorAll(".sec").forEach(s => s.classList.toggle("act", s.id === b.dataset.s));
+  window.scrollTo(0, 0);
+});
+try { const l = localStorage.getItem("nd_limit"); if (l !== null && $("limit").querySelector(`option[value="${l}"]`)) $("limit").value = l; } catch (e) {}
+$("limit").addEventListener("change", () => { try { localStorage.setItem("nd_limit", $("limit").value); } catch (e) {} loadData(); });
+
+applyStatic();
+(async () => {
+  await loadInfo(true);
+  await loadData();
+  // segarkan status tiap 15 detik selama WebUI terbuka
+  setInterval(() => { if (!document.hidden) loadInfo(false); }, 15000);
+})();
+</script>
+</body>
+</html>
